@@ -1,0 +1,28 @@
+services:
+  # Web app — serves the dashboard and the /api/public/tick endpoint.
+  - type: web
+    name: mudrex-dca-web
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: MUDREX_API_SECRET
+        sync: false
+      - key: TICK_SECRET
+        sync: false
+    disk:
+      name: mudrex-dca-data
+      mountPath: /app/data
+      sizeGB: 1
+
+  # Worker — pings the web app's tick endpoint every 30s to run the bot loop.
+  - type: worker
+    name: mudrex-dca-worker
+    runtime: docker
+    dockerCommand: node worker.js
+    plan: starter
+    envVars:
+      - key: TICK_URL
+        sync: false # e.g. https://mudrex-dca-web.onrender.com/api/public/tick
+      - key: TICK_SECRET
+        sync: false # must match the web service's TICK_SECRET

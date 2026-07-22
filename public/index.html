@@ -1,0 +1,1311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mudrex Trading Console</title>
+<meta name="description" content="Mudrex Futures dashboard with DCA and Grid bots, live chart, AI-tuned presets, INR trading, positions and P&L." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><text y=%2220%22 font-size=%2220%22>📈</text></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root{
+    --bg:#08090b; --bg2:#0c0d10; --card:#101114; --card2:#151619; --card3:#1a1b1f;
+    --border:#1f2024; --border2:#2a2b30; --border-strong:#37383f;
+    --fg:#f2f3f5; --muted:#9a9ca3; --dim:#5f6167;
+    --primary:#5b6cff; --primary-hi:#7583ff; --primary-fg:#fff;
+    --grad:linear-gradient(135deg,#6d5bff 0%,#5b8cff 100%);
+    --emerald:#1fd67a; --emerald-dim:rgba(31,214,122,.12);
+    --red:#ff5464; --red-dim:rgba(255,84,100,.12);
+    --amber:#f6a71b; --amber-dim:rgba(246,167,27,.12);
+    --radius-lg:16px; --radius:12px; --radius-sm:9px;
+    --sidebar-w:224px;
+    --shadow-sm:0 1px 2px rgba(0,0,0,.5);
+    --shadow-md:0 8px 28px -8px rgba(0,0,0,.6);
+    --shadow-lg:0 24px 60px -16px rgba(0,0,0,.7);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  a{color:inherit}
+  code{background:#1b1c21;padding:.15em .45em;border-radius:5px;font-size:.85em;font-family:"JetBrains Mono",ui-monospace,monospace}
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:8px}
+  .tabular{font-variant-numeric:tabular-nums;font-family:"JetBrains Mono",ui-monospace,monospace}
+  h1,h2,h3{letter-spacing:-.02em;margin:0}
+
+  #app{display:flex;min-height:100vh}
+  aside{width:var(--sidebar-w);flex:none;background:var(--bg2);border-right:1px solid var(--border);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:18px 14px;z-index:20}
+  .brand{display:flex;align-items:center;gap:10px;padding:6px 8px 22px}
+  .brand .logo{width:32px;height:32px;border-radius:9px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 6px 18px rgba(91,108,255,.35)}
+  .brand .title{font-weight:700;font-size:14.5px;letter-spacing:-.01em}
+  .brand .sub{color:var(--dim);font-size:11px}
+  nav.navlist{display:flex;flex-direction:column;gap:1px}
+  .navitem{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;color:var(--muted);cursor:pointer;font-size:13.5px;font-weight:500;border:none;background:none;text-align:left;width:100%;transition:background .12s,color .12s}
+  .navitem .ic{width:18px;text-align:center;font-size:14px}
+  .navitem:hover{background:var(--card2);color:var(--fg)}
+  .navitem.active{background:rgba(91,108,255,.13);color:var(--primary-hi)}
+  .sidebarFoot{margin-top:auto;padding:10px 8px;display:flex;flex-direction:column;gap:8px}
+  .heartbeat{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--dim);padding:9px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
+  .dot.live{background:var(--emerald);box-shadow:0 0 0 0 rgba(31,214,122,.5);animation:pulse 1.8s infinite}
+  .dot.dead{background:var(--red)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(31,214,122,.45)}70%{box-shadow:0 0 0 6px rgba(31,214,122,0)}100%{box-shadow:0 0 0 0 rgba(31,214,122,0)}}
+
+  main.content{flex:1;min-width:0}
+  header.topbar{position:sticky;top:0;z-index:10;background:rgba(8,9,11,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+  .topbarInner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 28px}
+  .pageTitle{font-weight:700;font-size:16.5px}
+  .pageSub{color:var(--dim);font-size:12px;margin-top:2px}
+  .headerRight{display:flex;align-items:center;gap:10px}
+  select, input, button{font:inherit;color:var(--fg)}
+  select, input{background:var(--card2);border:1px solid var(--border2);border-radius:9px;padding:7px 10px}
+  input:focus, select:focus{outline:none;border-color:var(--primary)}
+  button{background:var(--card2);border:1px solid var(--border2);border-radius:9px;padding:7px 13px;cursor:pointer;transition:border-color .12s,filter .12s,transform .06s}
+  button:hover{border-color:var(--border-strong)}
+  button:active{transform:scale(.98)}
+  button.primary{background:var(--grad);border-color:transparent;color:var(--primary-fg);font-weight:600;box-shadow:0 4px 16px rgba(91,108,255,.28)}
+  button.primary:hover{filter:brightness(1.08)}
+  button.danger{background:var(--red-dim);border-color:rgba(255,84,100,.3);color:#ffb0b6}
+  button.ghost{background:transparent;border-color:transparent}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.icon{padding:7px 9px}
+  .container{max-width:1380px;padding:24px 28px 64px}
+  section.panel{display:none}
+  section.panel.active{display:block}
+
+  .badge{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border2);border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:600;letter-spacing:.01em}
+  .badge.ok{background:var(--emerald-dim);border-color:rgba(31,214,122,.3);color:#7cf0ab}
+  .badge.bad{background:var(--red-dim);border-color:rgba(255,84,100,.3);color:#ffb0b6}
+  .badge.live{background:var(--red-dim);border-color:rgba(255,84,100,.3);color:#ffb0b6}
+  .badge.paper{background:rgba(96,165,250,.12);border-color:rgba(96,165,250,.3);color:#a5cbfd}
+  .badge.neutral{color:var(--muted)}
+  .badge.ai{background:rgba(139,92,246,.14);border-color:rgba(139,92,246,.35);color:#c4b5fd}
+
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+  .card + .card{margin-top:12px}
+  .card .pad{padding:18px}
+  .cardHead{padding:15px 18px;border-bottom:1px solid var(--border);font-weight:600;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .cardHead .hint{color:var(--dim);font-weight:400;font-size:11.5px}
+
+  .statGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+  @media (max-width:900px){.statGrid{grid-template-columns:repeat(2,1fr)}}
+  .stat .label{color:var(--muted);font-size:12px;display:flex;align-items:center;gap:6px;margin-bottom:9px}
+  .stat .value{font-size:23px;font-weight:700;letter-spacing:-.02em}
+  .stat .delta{font-size:11.5px;margin-top:4px;color:var(--dim)}
+
+  .connectCard{border-color:rgba(246,167,27,.35);background:rgba(246,167,27,.05);margin-bottom:18px}
+  .connectCard h3{margin:0 0 8px}
+  .connectCard p{color:var(--muted);margin:0 0 12px}
+  .connectRow{display:flex;gap:8px}
+  .connectRow input{flex:1}
+
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px;overflow-x:auto}
+  .tab{padding:9px 14px;border:none;background:none;border-bottom:2px solid transparent;color:var(--muted);border-radius:0;white-space:nowrap;font-size:13px}
+  .tab.active{color:var(--fg);border-bottom-color:var(--primary)}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:10px 16px;border-bottom:1px solid var(--border)}
+  td{padding:11px 16px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:rgba(255,255,255,.015)}
+  .empty{text-align:center;color:var(--dim);padding:38px 14px}
+  .up{color:var(--emerald)} .down{color:var(--red)}
+  .mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:900px){.grid2{grid-template-columns:1fr}}
+
+  .chartToolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .symbolPicker{display:flex;align-items:center;gap:8px}
+  .tfGroup{display:flex;gap:4px;background:var(--card2);border:1px solid var(--border2);border-radius:9px;padding:3px}
+  .tfBtn{background:none;border:none;padding:6px 13px;border-radius:7px;color:var(--muted);font-size:12.5px;font-weight:600}
+  .tfBtn.active{background:var(--grad);color:#fff}
+  .priceHead{display:flex;align-items:baseline;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+  .priceHead .px{font-size:30px;font-weight:700;letter-spacing:-.02em;font-family:"JetBrains Mono",ui-monospace,monospace}
+  #chartBox{width:100%;height:440px}
+  .chartFootnote{color:var(--dim);font-size:11.5px;margin-top:8px}
+  .chartPlaceholder{height:440px;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:13px;text-align:center;flex-direction:column;gap:8px}
+
+  .toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+  .toolbar .hint{color:var(--muted);font-size:13px}
+  .botRow{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:18px}
+  .botRow .meta{flex:1;min-width:220px}
+  .botRow .name{font-weight:700;margin-right:8px}
+  .botRow .subline{color:var(--muted);font-size:12px;margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
+  .botRow .subline span{white-space:nowrap}
+  .botActions{display:flex;gap:8px}
+  details{padding:0 18px 16px}
+  summary{cursor:pointer;color:var(--muted);font-size:12px}
+  summary:focus{outline:none}
+  .logs{margin-top:8px;max-height:170px;overflow-y:auto;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11.5px;background:#0a0b0d;border-radius:9px;padding:9px 11px}
+  .logs div{padding:1.5px 0;color:var(--muted)}
+  .logs div.error{color:#ffb0b6}
+  .fillsTable{margin-top:8px}
+  .pillRow{display:flex;gap:6px;flex-wrap:wrap}
+
+  footer.note{color:var(--dim);font-size:12px;padding-top:18px}
+  #toasts{position:fixed;top:16px;right:16px;z-index:200;display:flex;flex-direction:column;gap:8px}
+  .toast{background:var(--card3);border:1px solid var(--border2);border-radius:10px;padding:11px 15px;font-size:13px;box-shadow:var(--shadow-md);min-width:230px}
+  .toast.success{border-color:rgba(31,214,122,.35)}
+  .toast.error{border-color:rgba(255,84,100,.35)}
+
+  .activityItem{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--border);font-size:12.5px}
+  .activityItem:last-child{border-bottom:none}
+  .activityItem .side{width:54px;text-align:center;flex:none;font-weight:700;font-size:11px;border-radius:7px;padding:3px 0}
+  .activityItem .side.LONG{background:var(--emerald-dim);color:#7cf0ab}
+  .activityItem .side.SHORT{background:var(--red-dim);color:#ffb0b6}
+  .activityItem .desc{flex:1;min-width:0}
+  .activityItem .desc b{font-weight:700}
+  .activityItem .ts{color:var(--dim);flex:none;font-size:11.5px}
+
+  /* ================= bot builder drawer (Elirox-style) ================= */
+  #botDrawerBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;display:none}
+  #botDrawerBackdrop.open{display:block}
+  #botDrawer{position:fixed;top:0;right:0;height:100vh;width:min(440px,100vw);background:var(--bg2);z-index:91;box-shadow:var(--shadow-lg);transform:translateX(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;border-left:1px solid var(--border)}
+  #botDrawer.open{transform:translateX(0)}
+  @media (max-width:640px){
+    #botDrawer{width:100vw;top:auto;bottom:0;height:92vh;border-radius:20px 20px 0 0;transform:translateY(100%);border-left:none;border-top:1px solid var(--border)}
+    #botDrawer.open{transform:translateY(0)}
+  }
+  .drawerHead{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border);flex:none}
+  .drawerHead .eyebrow{color:var(--dim);font-size:12px}
+  .drawerHead .acct{font-weight:700;font-size:15px}
+  .drawerBody{flex:1;overflow-y:auto;padding:18px}
+  .sectionTitle{display:flex;align-items:center;justify-content:between;justify-content:space-between;font-weight:700;font-size:15px;margin:4px 0 14px}
+  .sectionTitle .link{color:var(--primary-hi);font-weight:600;font-size:12.5px;cursor:pointer;display:flex;align-items:center;gap:5px}
+  .stratSwitch{display:flex;background:var(--card2);border:1px solid var(--border2);border-radius:11px;padding:4px;margin-bottom:18px}
+  .stratSwitch button{flex:1;background:none;border:none;border-radius:8px;padding:9px;font-weight:600;font-size:13px;color:var(--muted)}
+  .stratSwitch button.active{background:var(--grad);color:#fff;box-shadow:0 4px 14px rgba(91,108,255,.3)}
+  .fieldLabel{color:var(--muted);font-size:12px;margin:0 0 6px;display:flex;align-items:center;gap:6px}
+  .assetRow{display:flex;align-items:center;gap:12px;background:var(--card2);border:1px solid var(--border2);border-radius:var(--radius);padding:13px 15px;margin-bottom:16px;cursor:pointer}
+  .assetRow:hover{border-color:var(--border-strong)}
+  .assetRow .coin{width:32px;height:32px;border-radius:50%;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+  .assetRow .sym{font-weight:700;font-size:14.5px}
+  .assetRow .px{margin-left:auto;font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:600;color:var(--muted)}
+  .assetPopover{display:none;margin:-10px 0 16px;background:var(--card2);border:1px solid var(--border2);border-radius:var(--radius);overflow:hidden}
+  .assetPopover.open{display:block}
+  .assetPopover .opt{padding:10px 15px;cursor:pointer;font-size:13px;border-top:1px solid var(--border)}
+  .assetPopover .opt:first-child{border-top:none}
+  .assetPopover .opt:hover{background:var(--card3)}
+  .sideSwitch{display:flex;gap:10px;margin-bottom:16px}
+  .sideSwitch button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--card2);border:1px solid var(--border2);border-radius:var(--radius);padding:12px;font-weight:600}
+  .sideSwitch button.active.LONG{background:var(--emerald-dim);border-color:rgba(31,214,122,.4);color:#7cf0ab}
+  .sideSwitch button.active.SHORT{background:var(--red-dim);border-color:rgba(255,84,100,.4);color:#ffb0b6}
+  .stepper{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--border2);border-radius:var(--radius);padding:8px 10px;margin-bottom:8px}
+  .stepper .val{flex:1;background:none;border:none;font-size:19px;font-weight:700;text-align:left;font-family:"JetBrains Mono",ui-monospace,monospace}
+  .stepper .val:focus{outline:none}
+  .stepBtn{width:36px;height:36px;border-radius:9px;background:var(--card3);border:1px solid var(--border2);font-size:17px;display:flex;align-items:center;justify-content:center;flex:none;padding:0}
+  .marginLine{color:var(--muted);font-size:12px;margin:0 0 18px;display:flex;align-items:center;gap:6px}
+  .marginLine b{color:var(--fg);font-weight:600}
+  .aiRow{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .aiRow .lbl{font-weight:600;font-size:13px;display:flex;align-items:center;gap:6px;flex:1}
+  .keyBtn{background:var(--card2);border:1px solid var(--border2);border-radius:8px;padding:5px 8px;font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  .presetSwitch{display:flex;gap:6px;margin-bottom:8px}
+  .presetSwitch button{flex:1;background:var(--card2);border:1px solid var(--border2);border-radius:9px;padding:10px 6px;font-weight:600;font-size:12.5px;position:relative}
+  .presetSwitch button.active{border-color:var(--primary);background:rgba(91,108,255,.12);color:var(--primary-hi)}
+  .presetSwitch button .spin{position:absolute;top:6px;right:8px;width:10px;height:10px;border-radius:50%;border:2px solid var(--border2);border-top-color:var(--primary-hi);animation:spin .7s linear infinite;display:none}
+  .presetSwitch button.loading .spin{display:block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .aiRationale{background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.25);border-radius:var(--radius-sm);padding:10px 12px;font-size:12px;color:#d8ceff;margin-bottom:16px;display:none}
+  .aiRationale.show{display:block}
+  .customizeToggle{color:var(--primary-hi);font-weight:600;font-size:13px;text-align:center;padding:6px 0 18px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+  .customizeFields{display:none;margin-bottom:8px}
+  .customizeFields.open{display:block}
+  .fieldGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  .fieldGrid .full{grid-column:1/-1}
+  .fieldGrid label{display:block;color:var(--muted);font-size:11.5px;margin-bottom:4px}
+  .fieldGrid input, .fieldGrid select{width:100%}
+  hr.divider{border:none;border-top:1px solid var(--border);margin:18px 0}
+  .riskHead{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:15px;margin-bottom:12px;cursor:pointer}
+  .riskHead .chev{color:var(--dim);transition:transform .15s}
+  .riskHead.collapsed .chev{transform:rotate(180deg)}
+  .riskBody{display:block}
+  .riskBody.collapsed{display:none}
+  .toggleRow{display:flex;align-items:center;gap:12px;background:var(--card2);border:1px solid var(--border2);border-radius:var(--radius);padding:13px 15px;margin-bottom:10px}
+  .toggleRow .ic{width:28px;height:28px;border-radius:8px;background:var(--card3);display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}
+  .toggleRow .t{font-weight:600;font-size:13.5px;flex:1}
+  .toggleInput{width:84px;flex:none;display:none}
+  .toggleInput.show{display:block}
+  .switch{position:relative;width:40px;height:23px;border-radius:999px;background:#2a2b30;border:none;cursor:pointer;padding:0;flex:none}
+  .switch.on{background:var(--grad)}
+  .switch .thumb{position:absolute;top:2.5px;left:2.5px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+  .switch.on .thumb{transform:translateX(17px)}
+  .drawerFoot{flex:none;border-top:1px solid var(--border);padding:14px 18px;background:var(--bg2)}
+  .footSummary{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .footSummary .amt{font-weight:700;font-size:14.5px}
+  .footSummary .sub{color:var(--dim);font-size:11.5px;margin-top:2px}
+  .footBtns{display:flex;gap:10px}
+  .footBtns button{flex:1;padding:13px;border-radius:var(--radius);font-size:14px}
+
+  /* AI key config popover */
+  #aiKeyModal{background:var(--card3);color:var(--fg);border:1px solid var(--border2);border-radius:14px;padding:0;width:min(420px,92vw)}
+  #aiKeyModal::backdrop{background:rgba(0,0,0,.55)}
+  .dlgHead{padding:16px 20px;border-bottom:1px solid var(--border);font-weight:700;display:flex;justify-content:space-between;align-items:center}
+  .dlgBody{padding:16px 20px}
+  .dlgFoot{padding:14px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+  .dlgBody label{display:block;color:var(--muted);font-size:12px;margin:0 0 6px}
+  .dlgBody .row{margin-bottom:14px}
+  .dlgBody input, .dlgBody select{width:100%}
+  .dlgBody p.help{color:var(--dim);font-size:11.5px;margin:6px 0 0}
+
+  @media (max-width:860px){
+    #app{flex-direction:column}
+    aside{position:static;width:100%;height:auto;flex-direction:row;align-items:center;overflow-x:auto}
+    nav.navlist{flex-direction:row}
+    .brand{padding:6px 10px}
+    .sidebarFoot{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="toasts"></div>
+
+<div id="app">
+  <aside>
+    <div class="brand">
+      <div class="logo">📈</div>
+      <div>
+        <div class="title">Mudrex Console</div>
+        <div class="sub">Futures · Bots · Charts</div>
+      </div>
+    </div>
+    <nav class="navlist" id="navlist">
+      <button class="navitem active" data-tab="dashboard"><span class="ic">🏠</span> Dashboard</button>
+      <button class="navitem" data-tab="chart"><span class="ic">📉</span> Live chart</button>
+      <button class="navitem" data-tab="bots"><span class="ic">🤖</span> Bots</button>
+      <button class="navitem" data-tab="positions"><span class="ic">📊</span> Positions</button>
+      <button class="navitem" data-tab="orders"><span class="ic">🧾</span> Open orders</button>
+      <button class="navitem" data-tab="history"><span class="ic">🕘</span> History</button>
+      <button class="navitem" data-tab="market"><span class="ic">🌐</span> Market</button>
+    </nav>
+    <div class="sidebarFoot">
+      <div class="heartbeat" id="heartbeat"><span class="dot" id="hbDot"></span><span id="hbText">Waiting for engine…</span></div>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="topbar">
+      <div class="topbarInner">
+        <div>
+          <div class="pageTitle" id="pageTitle">Dashboard</div>
+          <div class="pageSub" id="pageSub">Account overview and bot activity</div>
+        </div>
+        <div class="headerRight">
+          <select id="currencySelect">
+            <option value="INR">INR</option>
+            <option value="USDT">USDT</option>
+          </select>
+          <span id="connPill" class="badge">Checking…</span>
+          <button id="refreshBtn" class="icon" title="Refresh">⟳</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="container">
+      <div id="connectCard" class="card connectCard" style="display:none">
+        <div class="pad">
+          <h3>Connect to Mudrex</h3>
+          <p>Mudrex uses a <b>single API secret</b> (header <code>X-Authentication</code>) — not a key + secret pair.
+          Paste your API secret from Mudrex → API Keys. Set it once as the <code>MUDREX_API_SECRET</code> env var on your host and this box disappears.
+          <b>Note:</b> paper-mode bots don't need this at all — they run on public market data.</p>
+          <div class="connectRow">
+            <input id="secretInput" type="password" placeholder="Paste your Mudrex API secret" />
+            <button id="connectBtn" class="primary">Connect</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= DASHBOARD ================= -->
+      <section class="panel active" id="panel-dashboard">
+        <div class="statGrid">
+          <div class="card stat"><div class="pad"><div class="label">💰 Futures <span id="statCurrencyLabel">INR</span></div><div class="value tabular" id="statFutures">—</div></div></div>
+          <div class="card stat"><div class="pad"><div class="label">↕ Spot balance</div><div class="value tabular" id="statSpot">—</div></div></div>
+          <div class="card stat"><div class="pad"><div class="label">📊 Open positions</div><div class="value tabular" id="statPositions">0</div></div></div>
+          <div class="card stat"><div class="pad"><div class="label">🤖 Bots running</div><div class="value tabular" id="statBots">0</div><div class="delta" id="statBotsDelta">—</div></div></div>
+        </div>
+
+        <div class="statGrid" style="grid-template-columns:repeat(3,1fr)">
+          <div class="card stat"><div class="pad"><div class="label">📈 Total PnL <span id="pnlCurrencyLabel1">INR</span> bots</div><div class="value tabular" id="statTotalPnl">—</div><div class="delta" id="statTotalPnlPct">—</div></div></div>
+          <div class="card stat"><div class="pad"><div class="label">✅ Closed PnL</div><div class="value tabular" id="statClosedPnl">—</div><div class="delta" id="statClosedPnlPct">—</div></div></div>
+          <div class="card stat"><div class="pad"><div class="label">⏳ Pending PnL</div><div class="value tabular" id="statPendingPnl">—</div><div class="delta" id="statPendingPnlPct">—</div></div></div>
+        </div>
+
+        <div class="card" style="margin-bottom:12px">
+          <div class="cardHead">Bot performance <span class="hint" id="botPerfHint"></span></div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr><th>Bot</th><th>Symbol</th><th>Status</th><th>Closed PnL</th><th>Pending PnL</th><th>Total PnL</th></tr></thead>
+              <tbody id="botPerfBody"><tr><td colspan="6" class="empty">No bots yet. Create one to start tracking PnL.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="card">
+            <div class="cardHead">Recent activity <span class="hint">Real fills your bots have placed</span></div>
+            <div id="activityFeed"><div class="empty">No bot activity yet. Start a bot to see confirmations here.</div></div>
+          </div>
+          <div class="card">
+            <div class="cardHead">Bots at a glance <span class="hint" id="botsGlanceHint"></span></div>
+            <div id="botsGlance"><div class="empty">No bots yet.</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= CHART ================= -->
+      <section class="panel" id="panel-chart">
+        <div class="card">
+          <div class="pad">
+            <div class="chartToolbar">
+              <div class="symbolPicker">
+                <select id="chartSymbol">
+                  <option value="BTCUSDT">BTC/USDT</option>
+                  <option value="ETHUSDT">ETH/USDT</option>
+                  <option value="SOLUSDT">SOL/USDT</option>
+                  <option value="XRPUSDT">XRP/USDT</option>
+                  <option value="DOGEUSDT">DOGE/USDT</option>
+                </select>
+                <input id="chartSymbolCustom" placeholder="Or type e.g. BTCUSDT" style="width:150px" />
+              </div>
+              <div class="tfGroup" id="tfGroup">
+                <button class="tfBtn active" data-tf="1m">1m</button>
+                <button class="tfBtn" data-tf="1h">1H</button>
+                <button class="tfBtn" data-tf="4h">4H</button>
+                <button class="tfBtn" data-tf="1d">1D</button>
+              </div>
+            </div>
+            <div class="priceHead">
+              <div class="px tabular" id="chartPrice">—</div>
+              <div class="badge" id="chartChange">—</div>
+              <div style="color:var(--dim);font-size:12px" id="chartUpdated">—</div>
+            </div>
+            <div id="chartBox"></div>
+            <div class="chartFootnote">Public market data via Mudrex's kline endpoint — no account connection needed. Auto-refreshes every 15s.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= POSITIONS ================= -->
+      <section class="panel" id="panel-positions">
+        <div class="card"><div style="overflow-x:auto">
+          <table><thead><tr><th>Symbol</th><th>Side</th><th>Size</th><th>Entry</th><th>Mark</th><th>PnL</th><th>Leverage</th><th></th></tr></thead>
+          <tbody id="positionsBody"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody></table>
+        </div></div>
+      </section>
+
+      <!-- ================= ORDERS ================= -->
+      <section class="panel" id="panel-orders">
+        <div class="card"><div style="overflow-x:auto">
+          <table><thead><tr><th>Symbol</th><th>Order type</th><th>Trigger</th><th>Qty</th><th>Price</th><th>Status</th><th></th></tr></thead>
+          <tbody id="ordersBody"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody></table>
+        </div></div>
+      </section>
+
+      <!-- ================= HISTORY ================= -->
+      <section class="panel" id="panel-history">
+        <div class="grid2">
+          <div class="card">
+            <div class="cardHead">🕘 Order history</div>
+            <div style="overflow-x:auto"><table><thead><tr><th>Symbol</th><th>Type</th><th>Qty</th><th>Price</th><th>Filled</th><th>Status</th></tr></thead>
+            <tbody id="orderHistBody"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></div>
+          </div>
+          <div class="card">
+            <div class="cardHead">📈 Closed positions (P&amp;L)</div>
+            <div style="overflow-x:auto"><table><thead><tr><th>Symbol</th><th>Side</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr></thead>
+            <tbody id="posHistBody"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= BOTS ================= -->
+      <section class="panel" id="panel-bots">
+        <div class="toolbar">
+          <div class="hint">DCA + Grid bots. Paper mode runs on public data — no Mudrex connection needed. Live mode places real orders.</div>
+          <div style="display:flex;gap:8px">
+            <button id="tickNowBtn">⟳ Tick now</button>
+            <button id="newBotBtn" class="primary">+ New bot</button>
+          </div>
+        </div>
+        <div id="botsList"></div>
+      </section>
+
+      <!-- ================= MARKET ================= -->
+      <section class="panel" id="panel-market">
+        <div class="card"><div style="overflow-x:auto">
+          <table><thead><tr><th>Symbol</th><th>Price</th><th>24h change</th><th>Volume</th></tr></thead>
+          <tbody id="marketBody"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody></table>
+        </div></div>
+      </section>
+
+      <footer class="note">
+        Bot loop runs via <code>/api/public/tick</code> (POST, header <code>x-tick-secret</code>). Run <code>node worker.js</code>
+        on a second service with <code>TICK_URL</code> + <code>TICK_SECRET</code> to tick every 30s.
+      </footer>
+    </div>
+  </main>
+</div>
+
+<!-- ================= Bot builder drawer ================= -->
+<div id="botDrawerBackdrop"></div>
+<div id="botDrawer">
+  <div class="drawerHead">
+    <button class="ghost icon" id="closeDlgBtn">←</button>
+    <div>
+      <div class="eyebrow" id="drawerEyebrow">Create DCA bot</div>
+      <div class="acct">Demo · <span id="drawerCurrency">INR</span></div>
+    </div>
+  </div>
+  <div class="drawerBody">
+    <div class="stratSwitch" id="strategyPicker">
+      <button class="active" data-strategy="DCA">📐 DCA bot</button>
+      <button data-strategy="GRID">🪜 Grid bot</button>
+    </div>
+
+    <div class="sectionTitle">Main settings <span class="link" id="guideLink">📖 Guide</span></div>
+
+    <div class="fieldLabel">Asset</div>
+    <div class="assetRow" id="assetRow">
+      <div class="coin">₿</div>
+      <div class="sym" id="assetRowSym">BTCUSDT</div>
+      <div class="px tabular" id="assetRowPrice">—</div>
+      <div>▾</div>
+    </div>
+    <div class="assetPopover" id="assetPopover">
+      <div class="opt" data-symbol="BTCUSDT">BTC/USDT</div>
+      <div class="opt" data-symbol="ETHUSDT">ETH/USDT</div>
+      <div class="opt" data-symbol="SOLUSDT">SOL/USDT</div>
+      <div class="opt" data-symbol="XRPUSDT">XRP/USDT</div>
+      <div class="opt" data-symbol="DOGEUSDT">DOGE/USDT</div>
+    </div>
+
+    <div class="sideSwitch" id="sideSwitch">
+      <button class="active LONG" data-side="LONG">↗ Long</button>
+      <button data-side="SHORT">↘ Short</button>
+    </div>
+
+    <div id="dcaCore">
+      <div class="fieldLabel">Investment (base order) <span style="color:var(--dim)">?</span></div>
+      <div class="stepper">
+        <button class="stepBtn" data-step="-1">−</button>
+        <input class="val tabular" id="f_base" type="number" value="1000" />
+        <button class="stepBtn" data-step="1">+</button>
+      </div>
+      <div class="marginLine">Margin: <b id="marginCalc">—</b></div>
+    </div>
+
+    <div id="gridCore" style="display:none">
+      <div class="fieldGrid">
+        <div><label>Lower price</label><input id="f_glow" type="number" step="0.01" placeholder="e.g. 55000" /></div>
+        <div><label>Upper price</label><input id="f_ghigh" type="number" step="0.01" placeholder="e.g. 65000" /></div>
+        <div class="full"><label>Number of grids</label><input id="f_gcount" type="number" value="10" min="2" /></div>
+      </div>
+      <div class="fieldLabel">Total investment <span style="color:var(--dim)">?</span></div>
+      <div class="stepper">
+        <button class="stepBtn" data-step="-1">−</button>
+        <input class="val tabular" id="f_gtotal" type="number" value="5000" />
+        <button class="stepBtn" data-step="1">+</button>
+      </div>
+      <div class="marginLine">Per grid: <b id="perGridCalc">—</b></div>
+    </div>
+
+    <div class="fieldGrid" style="margin-top:6px">
+      <div><label>Leverage</label><input id="f_leverage" type="number" value="5" min="1" /></div>
+      <div><label>Bot name</label><input id="f_name" placeholder="Auto-named" /></div>
+    </div>
+
+    <div class="aiRow">
+      <div class="lbl">✨ AI preset</div>
+      <button class="keyBtn" id="aiKeyBtn">🔑 <span id="aiKeyStatus">Add API key</span></button>
+    </div>
+    <div class="presetSwitch" id="presetSwitch">
+      <button data-risk="conservative">Conservative<span class="spin"></span></button>
+      <button class="active" data-risk="optimal">Optimal<span class="spin"></span></button>
+      <button data-risk="aggressive">Aggressive<span class="spin"></span></button>
+    </div>
+    <div class="aiRationale" id="aiRationale"></div>
+    <div class="customizeToggle" id="customizeToggle">Customize parameters <span id="customizeChev">▾</span></div>
+
+    <div class="customizeFields" id="dcaCustomize">
+      <div class="fieldGrid">
+        <div><label>Safety order amount</label><input id="f_safety" type="number" value="1500" /></div>
+        <div><label>Max safety orders</label><input id="f_maxso" type="number" value="4" /></div>
+        <div><label>Price deviation %</label><input id="f_dev" type="number" step="0.1" value="1.5" /></div>
+        <div><label>Take profit % (per cycle)</label><input id="f_tp" type="number" step="0.1" value="1.2" /></div>
+      </div>
+    </div>
+    <div class="customizeFields" id="gridCustomize">
+      <div class="fieldGrid">
+        <div class="full"><label>Amount per grid (override)</label><input id="f_gamount" type="number" value="500" /></div>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="riskHead" id="riskHead">Risk management <span class="chev">▾</span></div>
+    <div class="riskBody" id="riskBody">
+      <div class="toggleRow">
+        <div class="ic">📈</div>
+        <div class="t">Total take profit <span style="color:var(--dim);font-weight:400">— stops the bot</span></div>
+        <input class="toggleInput" id="f_ttp" type="number" step="0.1" placeholder="%" />
+        <button type="button" class="switch" id="sw_ttp"><span class="thumb"></span></button>
+      </div>
+      <div class="toggleRow">
+        <div class="ic">📉</div>
+        <div class="t">Total stop loss <span style="color:var(--dim);font-weight:400">— stops the bot</span></div>
+        <input class="toggleInput" id="f_tsl" type="number" step="0.1" placeholder="%" />
+        <button type="button" class="switch" id="sw_tsl"><span class="thumb"></span></button>
+      </div>
+      <div class="toggleRow">
+        <div class="ic">🛡️</div>
+        <div class="t">Cycle stop loss <span style="color:var(--dim);font-weight:400">— resets the cycle</span></div>
+        <input class="toggleInput" id="f_sl" type="number" step="0.1" placeholder="%" />
+        <button type="button" class="switch" id="sw_sl"><span class="thumb"></span></button>
+      </div>
+    </div>
+
+    <div class="switchRow" style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--border2);border-radius:var(--radius);padding:13px 15px;margin-top:14px">
+      <div><div style="font-weight:600;font-size:13.5px">Live trading</div><div style="color:var(--dim);font-size:11.5px">Off = paper mode, runs on public data only</div></div>
+      <button type="button" id="f_live" class="switch"><span class="thumb"></span></button>
+    </div>
+  </div>
+  <div class="drawerFoot">
+    <div class="footSummary">
+      <div>
+        <div class="amt tabular" id="footAmount">₹1,000.00</div>
+        <div class="sub" id="footMargin">Margin —</div>
+      </div>
+      <span class="badge ai" id="footAnalysis">📊 Analysis</span>
+    </div>
+    <div class="footBtns">
+      <button id="openChartFromDrawer">📊 Open chart</button>
+      <button class="primary" id="createBotBtn">Continue</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= AI key modal ================= -->
+<dialog id="aiKeyModal">
+  <div class="dlgHead"><span>✨ AI preset provider</span><button class="ghost icon" id="closeAiKeyBtn">✕</button></div>
+  <div class="dlgBody">
+    <div class="row">
+      <label>Provider</label>
+      <select id="aiProvider">
+        <option value="gemini">Gemini</option>
+        <option value="groq">Groq</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>API key</label>
+      <input id="aiApiKey" type="password" placeholder="Paste your API key" />
+      <p class="help">Stored only in this browser (localStorage) and sent straight through to Gemini/Groq per request — the server never stores it. Without a key, presets fall back to built-in heuristics.</p>
+    </div>
+    <div class="row">
+      <label>Model (optional override)</label>
+      <input id="aiModel" placeholder="e.g. gemini-2.0-flash or llama-3.3-70b-versatile" />
+    </div>
+  </div>
+  <div class="dlgFoot">
+    <button id="clearAiKeyBtn" class="danger">Clear</button>
+    <button id="saveAiKeyBtn" class="primary">Save</button>
+  </div>
+</dialog>
+
+<script>
+const state = { currency: "INR", connected: false, activeTab: "dashboard", live: false, strategy: "DCA", tf: "1m", side: "LONG", risk: "optimal", customizeOpen: false, riskOpen: true };
+const TAB_META = {
+  dashboard: ["Dashboard", "Account overview and bot activity"],
+  chart: ["Live chart", "Real-time candles from Mudrex market data"],
+  bots: ["Bots", "DCA and Grid bots — create, run, and watch fills"],
+  positions: ["Positions", "Your open futures positions"],
+  orders: ["Open orders", "Working orders on the book"],
+  history: ["History", "Closed orders and positions"],
+  market: ["Market", "Futures instruments on Mudrex"],
+};
+
+function fmt(n, dp = 2) {
+  const v = Number(n);
+  if (!isFinite(v)) return "—";
+  return v.toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+}
+function timeAgo(iso) {
+  if (!iso) return "never";
+  const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (s < 5) return "just now";
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  return `${Math.floor(s / 3600)}h ago`;
+}
+function el(tag, attrs = {}, children = []) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k === "html") e.innerHTML = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const c of [].concat(children)) e.append(c);
+  return e;
+}
+function toast(message, type = "success") {
+  const t = el("div", { class: `toast ${type}` }, message);
+  document.getElementById("toasts").append(t);
+  setTimeout(() => t.remove(), 3500);
+}
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    method: opts.method || "GET",
+    headers: opts.body ? { "content-type": "application/json" } : undefined,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+  return json;
+}
+
+// ---------- nav ----------
+document.getElementById("navlist").addEventListener("click", (e) => {
+  const btn = e.target.closest(".navitem");
+  if (!btn) return;
+  state.activeTab = btn.dataset.tab;
+  document.querySelectorAll(".navitem").forEach((b) => b.classList.toggle("active", b === btn));
+  Object.keys(TAB_META).forEach((name) => {
+    document.getElementById(`panel-${name}`).classList.toggle("active", name === state.activeTab);
+  });
+  const [title, sub] = TAB_META[state.activeTab];
+  document.getElementById("pageTitle").textContent = title;
+  document.getElementById("pageSub").textContent = sub;
+  if (state.activeTab === "chart") loadChart();
+});
+
+document.getElementById("currencySelect").addEventListener("change", (e) => {
+  state.currency = e.target.value;
+  document.getElementById("statCurrencyLabel").textContent = state.currency;
+  document.getElementById("pnlCurrencyLabel1").textContent = state.currency;
+  document.getElementById("drawerCurrency").textContent = state.currency;
+  refreshAll();
+});
+document.getElementById("refreshBtn").addEventListener("click", () => { refreshAll(); toast("Refreshed"); });
+
+document.getElementById("connectBtn").addEventListener("click", async () => {
+  const secret = document.getElementById("secretInput").value.trim();
+  if (!secret) return;
+  const btn = document.getElementById("connectBtn");
+  btn.disabled = true;
+  try {
+    const res = await api("/api/connect", { method: "POST", body: { secret } });
+    if (res.ok) { toast("Connected"); refreshAll(); }
+    else toast(res.error || "Auth failed", "error");
+  } catch (e) { toast(e.message, "error"); }
+  btn.disabled = false;
+});
+
+async function loadStatus() {
+  try {
+    const s = await api("/api/status");
+    state.connected = s.connected;
+    const pill = document.getElementById("connPill");
+    document.getElementById("connectCard").style.display = s.connected ? "none" : "";
+    if (s.connected) { pill.className = "badge ok"; pill.textContent = `✓ Connected ${s.masked || ""}`; }
+    else { pill.className = "badge bad"; pill.textContent = "✕ Disconnected"; }
+    if (s.connected && state.currency === "INR") document.getElementById("statFutures").textContent = `₹${fmt(s.inrBalance)}`;
+  } catch {}
+}
+async function loadWallet() {
+  if (!state.connected) return;
+  try {
+    const w = await api(`/api/wallet?currency=${state.currency}`);
+    if (state.currency !== "INR") document.getElementById("statFutures").textContent = fmt(w.futures?.available_balance ?? w.futures?.balance);
+    document.getElementById("statSpot").textContent = fmt(w.spot?.available_balance ?? w.spot?.balance);
+  } catch {}
+}
+// Mudrex's open-positions response doesn't include mark_price or pnl at all
+// (confirmed against their docs) — only entry_price, quantity, leverage. We
+// compute an approximate mark price from the public kline feed and derive
+// PnL ourselves. Contracts are always USDT-quoted regardless of trade
+// currency, so this is shown as an approximate USDT figure rather than a
+// falsely-precise INR conversion (no live FX rate is exposed by the API).
+async function fetchMarkPrices(symbols) {
+  const unique = [...new Set(symbols)];
+  const entries = await Promise.all(unique.map(async (sym) => {
+    try {
+      const data = await api(`/api/klines?symbol=${sym}&aggregation=1m&bars=3`);
+      const last = (data.candles || []).slice(-1)[0];
+      return [sym, last ? last.close : null];
+    } catch { return [sym, null]; }
+  }));
+  return Object.fromEntries(entries);
+}
+async function loadPositions() {
+  const body = document.getElementById("positionsBody");
+  if (!state.connected) { body.innerHTML = '<tr><td colspan="8" class="empty">Connect to Mudrex first</td></tr>'; document.getElementById("statPositions").textContent = "0"; return; }
+  try {
+    const rows = await api(`/api/positions?currency=${state.currency}`);
+    const list = Array.isArray(rows) ? rows : [];
+    document.getElementById("statPositions").textContent = list.length;
+    body.innerHTML = "";
+    if (!list.length) { body.innerHTML = '<tr><td colspan="8" class="empty">No open positions</td></tr>'; return; }
+    const markMap = await fetchMarkPrices(list.map((p) => p.symbol));
+    for (const p of list) {
+      const side = p.order_type || p.position_type || "LONG"; // API field is order_type for OPEN positions
+      const mark = markMap[p.symbol];
+      const entry = Number(p.entry_price);
+      const qty = Number(p.quantity);
+      const pnl = mark != null ? (mark - entry) * qty * (side === "LONG" ? 1 : -1) : null;
+      const pnlCls = pnl == null ? "" : pnl >= 0 ? "up" : "down";
+      body.append(el("tr", {}, [
+        el("td", {}, p.symbol),
+        el("td", {}, el("span", { class: `badge ${side === "LONG" ? "ok" : "bad"}` }, side)),
+        el("td", {}, fmt(qty, 4)), el("td", {}, fmt(entry)), el("td", {}, mark != null ? fmt(mark, 4) : "—"),
+        el("td", { class: pnlCls }, pnl == null ? "—" : `${pnl >= 0 ? "+" : ""}${fmt(pnl)} USDT`), el("td", {}, `${p.leverage}x`),
+        el("td", {}, el("button", { class: "danger", onclick: async () => { try { await api(`/api/positions/${p.id}/close`, { method: "POST" }); toast("Position closed"); refreshAll(); } catch (e) { toast(e.message, "error"); } } }, "Close")),
+      ]));
+    }
+  } catch (e) { body.innerHTML = `<tr><td colspan="8" class="empty">${e.message}</td></tr>`; }
+}
+async function loadOrders() {
+  const body = document.getElementById("ordersBody");
+  if (!state.connected) { body.innerHTML = '<tr><td colspan="7" class="empty">Connect to Mudrex first</td></tr>'; return; }
+  try {
+    const rows = await api(`/api/orders/open?currency=${state.currency}`);
+    const list = Array.isArray(rows) ? rows : [];
+    body.innerHTML = "";
+    if (!list.length) { body.innerHTML = '<tr><td colspan="7" class="empty">No open orders</td></tr>'; return; }
+    for (const o of list) {
+      const isDirectional = o.order_type === "LONG" || o.order_type === "SHORT";
+      body.append(el("tr", {}, [
+        el("td", {}, o.symbol),
+        el("td", {}, el("span", { class: `badge ${isDirectional ? (o.order_type === "LONG" ? "ok" : "bad") : "neutral"}` }, o.order_type)),
+        el("td", {}, o.trigger_type || "—"),
+        el("td", {}, fmt(o.quantity, 4)), el("td", {}, fmt(o.price)), el("td", {}, el("span", { class: "badge" }, o.status)),
+        el("td", {}, el("button", { onclick: async () => { try { await api(`/api/orders/${o.id}/cancel`, { method: "POST" }); toast("Order canceled"); refreshAll(); } catch (e) { toast(e.message, "error"); } } }, "Cancel")),
+      ]));
+    }
+  } catch (e) { body.innerHTML = `<tr><td colspan="7" class="empty">${e.message}</td></tr>`; }
+}
+async function loadHistory() {
+  if (!state.connected) return;
+  try {
+    const orders = await api(`/api/orders/history?currency=${state.currency}`);
+    const body = document.getElementById("orderHistBody");
+    const list = (Array.isArray(orders) ? orders : []).slice(0, 25);
+    body.innerHTML = list.length ? "" : '<tr><td colspan="6" class="empty">No orders yet</td></tr>';
+    for (const o of list) body.append(el("tr", {}, [el("td", {}, o.symbol), el("td", {}, o.order_type), el("td", {}, fmt(o.quantity, 4)), el("td", {}, fmt(o.price)), el("td", {}, o.filled_price != null ? fmt(o.filled_price) : "—"), el("td", {}, o.status)]));
+  } catch {}
+  try {
+    const positions = await api(`/api/positions/history?currency=${state.currency}`);
+    const body = document.getElementById("posHistBody");
+    const list = (Array.isArray(positions) ? positions : []).slice(0, 25);
+    body.innerHTML = list.length ? "" : '<tr><td colspan="5" class="empty">No closed positions</td></tr>';
+    for (const p of list) body.append(el("tr", {}, [el("td", {}, p.symbol), el("td", {}, p.position_type), el("td", {}, fmt(p.entry_price)), el("td", {}, fmt(p.closed_price)), el("td", { class: Number(p.pnl) >= 0 ? "up" : "down" }, fmt(p.pnl))]));
+  } catch {}
+}
+async function loadMarket() {
+  if (!state.connected) return;
+  const body = document.getElementById("marketBody");
+  try {
+    const rows = await api(`/api/assets?currency=${state.currency}&limit=50`);
+    const list = Array.isArray(rows) ? rows : [];
+    body.innerHTML = list.length ? "" : '<tr><td colspan="4" class="empty">No assets</td></tr>';
+    for (const a of list) body.append(el("tr", {}, [el("td", {}, a.symbol), el("td", {}, fmt(a.price, 4)), el("td", { class: Number(a.change_24h) >= 0 ? "up" : "down" }, `${fmt(a.change_24h)}%`), el("td", {}, fmt(a.volume_24h, 0))]));
+  } catch (e) { body.innerHTML = `<tr><td colspan="4" class="empty">${e.message}</td></tr>`; }
+}
+
+// ---------- live chart ----------
+// Fix for "chart never shows": the chart tab starts hidden (display:none), and
+// creating a lightweight-charts instance inside a zero-size container gives it
+// a permanent 0 width. We now create the chart lazily — only the first time the
+// Chart tab is actually opened — and explicitly re-apply its size every time the
+// tab becomes visible or the window resizes, instead of relying on implicit sizing.
+let chart, candleSeries, chartSymbol = "BTCUSDT", chartReady = false;
+function ensureChart() {
+  if (chart) return;
+  const box = document.getElementById("chartBox");
+  if (!LightweightCharts) { box.innerHTML = '<div class="chartPlaceholder">Chart library failed to load from the CDN.<br>Check your network / ad-blocker and refresh.</div>'; return; }
+  chart = LightweightCharts.createChart(box, {
+    width: box.clientWidth || 600, height: 440,
+    layout: { background: { color: "transparent" }, textColor: "#9a9ca3", fontFamily: "Inter, sans-serif" },
+    grid: { vertLines: { color: "#17181c" }, horzLines: { color: "#17181c" } },
+    rightPriceScale: { borderColor: "#1f2024" },
+    timeScale: { borderColor: "#1f2024", timeVisible: true, secondsVisible: false },
+    crosshair: { mode: 0 },
+  });
+  candleSeries = chart.addCandlestickSeries({ upColor: "#1fd67a", downColor: "#ff5464", borderVisible: false, wickUpColor: "#1fd67a", wickDownColor: "#ff5464" });
+  chartReady = true;
+  new ResizeObserver(() => { if (box.clientWidth) chart.applyOptions({ width: box.clientWidth }); }).observe(box);
+}
+const BARS_FOR_TF = { "1m": 240, "1h": 200, "4h": 200, "1d": 220 };
+async function loadChart() {
+  ensureChart();
+  if (!chartReady) return;
+  // Re-assert size every time the tab is opened — a container that was
+  // display:none during chart creation reports 0 width until we force it.
+  const box = document.getElementById("chartBox");
+  requestAnimationFrame(() => { if (box.clientWidth) chart.applyOptions({ width: box.clientWidth, height: 440 }); });
+  const custom = document.getElementById("chartSymbolCustom").value.trim().toUpperCase();
+  chartSymbol = custom || document.getElementById("chartSymbol").value;
+  try {
+    const data = await api(`/api/klines?symbol=${chartSymbol}&aggregation=${state.tf}&bars=${BARS_FOR_TF[state.tf] || 200}`);
+    const candles = data.candles || [];
+    if (!candles.length) { document.getElementById("chartUpdated").textContent = "No kline data for this symbol"; return; }
+    candleSeries.setData(candles.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+    chart.timeScale().fitContent();
+    const last = candles[candles.length - 1], first = candles[0];
+    document.getElementById("chartPrice").textContent = fmt(last.close, 4);
+    const chgPct = ((last.close - first.open) / first.open) * 100;
+    const chg = document.getElementById("chartChange");
+    chg.textContent = `${chgPct >= 0 ? "+" : ""}${chgPct.toFixed(2)}%`;
+    chg.className = `badge ${chgPct >= 0 ? "ok" : "bad"}`;
+    document.getElementById("chartUpdated").textContent = `Updated ${new Date().toLocaleTimeString()}`;
+    document.getElementById("assetRowPrice").textContent = fmt(last.close, 2);
+  } catch (e) {
+    document.getElementById("chartUpdated").textContent = e.message;
+  }
+}
+document.getElementById("chartSymbol").addEventListener("change", loadChart);
+document.getElementById("chartSymbolCustom").addEventListener("keydown", (e) => { if (e.key === "Enter") loadChart(); });
+document.getElementById("tfGroup").addEventListener("click", (e) => {
+  const btn = e.target.closest(".tfBtn");
+  if (!btn) return;
+  state.tf = btn.dataset.tf;
+  document.querySelectorAll(".tfBtn").forEach((b) => b.classList.toggle("active", b === btn));
+  loadChart();
+});
+
+// ---------- bots list ----------
+let lastBotsRenderKey = "";
+function botsRenderKey(list) { return JSON.stringify(list.map((b) => [b.id, b.status, b.state?.lastTick, b.logs?.length, b.fills?.length])); }
+async function loadBots({ force = false } = {}) {
+  let list;
+  try { list = await api("/api/bots"); } catch { setHeartbeat(false); return; }
+  const running = list.filter((b) => b.status === "RUNNING");
+  document.getElementById("statBots").textContent = running.length;
+  document.getElementById("statBotsDelta").textContent = list.length ? `${list.length} total` : "";
+  const maxTick = list.reduce((acc, b) => Math.max(acc, b.state?.lastTick ? new Date(b.state.lastTick).getTime() : 0), 0);
+  setHeartbeat(maxTick > 0, maxTick);
+  renderActivityFeed(list);
+  renderBotsGlance(list);
+  renderBotPnl(list);
+  const key = botsRenderKey(list);
+  if (!force && key === lastBotsRenderKey) return;
+  lastBotsRenderKey = key;
+  const wrap = document.getElementById("botsList");
+  wrap.innerHTML = "";
+  if (!list.length) { wrap.append(el("div", { class: "card" }, el("div", { class: "pad empty" }, "No bots yet. Create one to get started."))); return; }
+  for (const b of list) {
+    const card = el("div", { class: "card" });
+    const cycles = b.state?.cyclesCompleted || 0;
+    const pnl = b.state?.realizedPnl || 0;
+    const meta = el("div", { class: "meta" }, [
+      el("div", { class: "pillRow" }, [
+        el("span", { class: "name" }, b.name), el("span", { class: "badge neutral" }, b.strategy),
+        el("span", { class: `badge ${b.side === "LONG" ? "ok" : "bad"}` }, b.side),
+        el("span", { class: `badge ${b.mode === "LIVE" ? "live" : "paper"}` }, b.mode),
+        el("span", { class: `badge ${b.status === "RUNNING" ? "ok" : ""}` }, b.status),
+      ]),
+      el("div", { class: "subline" }, [
+        el("span", {}, `${b.symbol} · ${b.leverage}x · ${b.tradeCurrency}`),
+        b.state?.entryPrice ? el("span", {}, `avg entry ${b.state.entryPrice.toFixed(4)} · qty ${b.state.quantity.toFixed(6)}`) : null,
+        el("span", {}, `${cycles} cycle${cycles === 1 ? "" : "s"} closed · realized ${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}%`),
+        el("span", {}, b.status === "RUNNING" ? `last tick ${timeAgo(b.state?.lastTick)}` : "not running"),
+        b.state?.lastError ? el("span", { style: "color:var(--red)" }, `⚠ ${b.state.lastError}`) : null,
+      ].filter(Boolean)),
+    ]);
+    const actions = el("div", { class: "botActions" }, [
+      b.status === "RUNNING"
+        ? el("button", { onclick: async () => { await api(`/api/bots/${b.id}/stop`, { method: "POST" }); toast("Bot stopped"); loadBots({ force: true }); } }, "■ Stop")
+        : el("button", { class: "primary", onclick: async () => { await api(`/api/bots/${b.id}/start`, { method: "POST" }); toast("Bot started"); loadBots({ force: true }); } }, "▶ Start"),
+      el("button", { class: "danger", onclick: async () => { await api(`/api/bots/${b.id}`, { method: "DELETE" }); toast("Deleted"); loadBots({ force: true }); } }, "🗑"),
+    ]);
+    card.append(el("div", { class: "botRow" }, [meta, actions]));
+    if (b.fills?.length) {
+      const det = el("details", { open: true });
+      det.append(el("summary", {}, `Order confirmations (${b.fills.length})`));
+      const tbl = el("table", { class: "fillsTable" });
+      tbl.append(el("thead", {}, el("tr", {}, [el("th", {}, "Time"), el("th", {}, "Side"), el("th", {}, "Qty"), el("th", {}, "Price"), el("th", {}, "Mode"), el("th", {}, "Order ID")])));
+      const tbody = el("tbody");
+      for (const f of b.fills.slice(-10).reverse()) {
+        tbody.append(el("tr", {}, [
+          el("td", {}, new Date(f.ts).toLocaleTimeString()),
+          el("td", {}, el("span", { class: `badge ${f.side === "LONG" ? "ok" : "bad"}` }, f.side)),
+          el("td", {}, fmt(f.qty, 6)), el("td", {}, fmt(f.price, 4)),
+          el("td", {}, el("span", { class: `badge ${f.mode === "LIVE" ? "live" : "paper"}` }, f.mode)),
+          el("td", { class: "mono" }, f.orderId || "— (paper)"),
+        ]));
+      }
+      tbl.append(tbody); det.append(tbl); card.append(det);
+    }
+    if (b.logs?.length) {
+      const det = el("details");
+      det.append(el("summary", {}, `Logs (${b.logs.length})`));
+      const logsDiv = el("div", { class: "logs" });
+      for (const l of b.logs.slice(-30).reverse()) logsDiv.append(el("div", { class: l.level === "error" ? "error" : "" }, `${l.ts.slice(11, 19)} ${l.message}`));
+      det.append(logsDiv); card.append(det);
+    }
+    wrap.append(card);
+  }
+}
+// ---------- PnL (Total / Closed / Pending) — like a standard exchange bots dashboard ----------
+// Closed PnL comes straight from the bot engine's cumulative realized total
+// (tracked every time a cycle actually closes). Pending PnL is the current
+// open cycle's mark-to-market, computed from the bot's own last-seen tick
+// price against its average entry — no extra API calls needed since the
+// engine already carries state.lastPrice on every bot.
+function computeBotPnl(b) {
+  const closedAbs = b.state?.realizedPnlAbs || 0;
+  const closedPct = b.state?.realizedPnl || 0;
+  let pendingAbs = 0, pendingPct = 0;
+  if (b.state?.entryPrice && b.state?.lastPrice && b.state?.quantity) {
+    const dir = b.side === "LONG" ? 1 : -1;
+    pendingAbs = b.state.quantity * (b.state.lastPrice - b.state.entryPrice) * dir;
+    pendingPct = ((b.state.lastPrice - b.state.entryPrice) / b.state.entryPrice) * 100 * dir;
+  }
+  return { closedAbs, closedPct, pendingAbs, pendingPct, totalAbs: closedAbs + pendingAbs, totalPct: closedPct + pendingPct };
+}
+function pnlText(abs, currency, dp = 2) {
+  const sign = abs >= 0 ? "+" : "";
+  return `${sign}${currency === "INR" ? "₹" : ""}${fmt(Math.abs(abs) < 0.005 ? 0 : abs, dp)}${currency !== "INR" ? ` ${currency}` : ""}`;
+}
+function renderBotPnl(list) {
+  // Scope the aggregate cards to bots trading in the currently selected
+  // currency — mixing INR and USDT sums into one number would be misleading.
+  const scoped = list.filter((b) => b.tradeCurrency === state.currency);
+  document.getElementById("botPerfHint").textContent = list.length ? `${scoped.length} of ${list.length} bot${list.length === 1 ? "" : "s"} in ${state.currency}` : "";
+  let closedAbs = 0, closedPct = 0, pendingAbs = 0, pendingPct = 0;
+  for (const b of scoped) {
+    const p = computeBotPnl(b);
+    closedAbs += p.closedAbs; closedPct += p.closedPct; pendingAbs += p.pendingAbs; pendingPct += p.pendingPct;
+  }
+  const setStat = (valId, pctId, abs, pct) => {
+    const el_ = document.getElementById(valId);
+    el_.textContent = pnlText(abs, state.currency);
+    el_.className = `value tabular ${abs > 0 ? "up" : abs < 0 ? "down" : ""}`;
+    document.getElementById(pctId).textContent = scoped.length ? `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}% combined` : "No bots in this currency";
+  };
+  setStat("statTotalPnl", "statTotalPnlPct", closedAbs + pendingAbs, closedPct + pendingPct);
+  setStat("statClosedPnl", "statClosedPnlPct", closedAbs, closedPct);
+  setStat("statPendingPnl", "statPendingPnlPct", pendingAbs, pendingPct);
+
+  const body = document.getElementById("botPerfBody");
+  body.innerHTML = "";
+  if (!list.length) { body.innerHTML = '<tr><td colspan="6" class="empty">No bots yet. Create one to start tracking PnL.</td></tr>'; return; }
+  for (const b of list) {
+    const p = computeBotPnl(b);
+    body.append(el("tr", {}, [
+      el("td", {}, [el("span", { style: "font-weight:600" }, b.name), el("span", { class: "badge neutral", style: "margin-left:8px" }, b.strategy)]),
+      el("td", {}, `${b.symbol}`),
+      el("td", {}, el("span", { class: `badge ${b.status === "RUNNING" ? "ok" : ""}` }, b.status)),
+      el("td", { class: p.closedAbs > 0 ? "up" : p.closedAbs < 0 ? "down" : "" }, pnlText(p.closedAbs, b.tradeCurrency)),
+      el("td", { class: p.pendingAbs > 0 ? "up" : p.pendingAbs < 0 ? "down" : "" }, b.state?.entryPrice ? pnlText(p.pendingAbs, b.tradeCurrency) : "—"),
+      el("td", { class: `tabular ${p.totalAbs > 0 ? "up" : p.totalAbs < 0 ? "down" : ""}`, style: "font-weight:700" }, pnlText(p.totalAbs, b.tradeCurrency)),
+    ]));
+  }
+}
+function renderActivityFeed(list) {
+  const allFills = [];
+  for (const b of list) for (const f of (b.fills || [])) allFills.push({ ...f, botName: b.name, symbol: b.symbol });
+  allFills.sort((a, c) => new Date(c.ts) - new Date(a.ts));
+  const feed = document.getElementById("activityFeed");
+  if (!allFills.length) { feed.innerHTML = '<div class="empty">No bot activity yet. Start a bot to see confirmations here.</div>'; return; }
+  feed.innerHTML = "";
+  for (const f of allFills.slice(0, 12)) {
+    feed.append(el("div", { class: "activityItem" }, [
+      el("div", { class: `side ${f.side}` }, f.side),
+      el("div", { class: "desc" }, [el("b", {}, `${f.botName}`), ` placed ${f.mode === "LIVE" ? "a live" : "a paper"} order — ${fmt(f.qty, 6)} ${f.symbol} @ ${fmt(f.price, 4)}${f.orderId ? ` (order ${f.orderId})` : ""}`]),
+      el("div", { class: "ts" }, timeAgo(f.ts)),
+    ]));
+  }
+}
+function renderBotsGlance(list) {
+  const wrap = document.getElementById("botsGlance");
+  document.getElementById("botsGlanceHint").textContent = list.length ? `${list.length} bot${list.length === 1 ? "" : "s"}` : "";
+  if (!list.length) { wrap.innerHTML = '<div class="empty">No bots yet.</div>'; return; }
+  wrap.innerHTML = "";
+  for (const b of list) {
+    wrap.append(el("div", { class: "activityItem" }, [
+      el("span", { class: `dot ${b.status === "RUNNING" ? "live" : "dead"}`, style: "margin-right:2px" }),
+      el("div", { class: "desc" }, [el("b", {}, b.name), ` — ${b.symbol} · ${b.strategy} · ${b.status === "RUNNING" ? `tick ${timeAgo(b.state?.lastTick)}` : "stopped"}`]),
+      el("span", { class: `badge ${b.mode === "LIVE" ? "live" : "paper"}` }, b.mode),
+    ]));
+  }
+}
+function setHeartbeat(alive, lastTs) {
+  const dot = document.getElementById("hbDot"), text = document.getElementById("hbText");
+  if (alive) { dot.className = "dot live"; text.textContent = `Engine alive · last tick ${timeAgo(new Date(lastTs).toISOString())}`; }
+  else { dot.className = "dot dead"; text.textContent = "No bot ticks yet — start a bot or run the worker"; }
+}
+document.getElementById("tickNowBtn").addEventListener("click", async (e) => {
+  e.target.disabled = true;
+  try { const r = await api("/api/tick", { method: "POST" }); toast(`Ticked ${r.ticked} · errors ${r.errors}`); loadBots({ force: true }); }
+  catch (err) { toast(err.message, "error"); }
+  e.target.disabled = false;
+});
+
+// ================= Bot builder drawer =================
+const drawer = document.getElementById("botDrawer");
+const backdrop = document.getElementById("botDrawerBackdrop");
+function openDrawer() {
+  document.getElementById("drawerCurrency").textContent = state.currency;
+  backdrop.classList.add("open");
+  drawer.classList.add("open");
+  updateFootSummary();
+  refreshAssetPrice();
+}
+function closeDrawer() { backdrop.classList.remove("open"); drawer.classList.remove("open"); }
+document.getElementById("newBotBtn").addEventListener("click", openDrawer);
+document.getElementById("closeDlgBtn").addEventListener("click", closeDrawer);
+backdrop.addEventListener("click", closeDrawer);
+
+document.getElementById("strategyPicker").addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  state.strategy = btn.dataset.strategy;
+  document.querySelectorAll("#strategyPicker button").forEach((b) => b.classList.toggle("active", b === btn));
+  document.getElementById("drawerEyebrow").textContent = `Create ${state.strategy} bot`;
+  document.getElementById("dcaCore").style.display = state.strategy === "DCA" ? "" : "none";
+  document.getElementById("gridCore").style.display = state.strategy === "GRID" ? "" : "none";
+  document.getElementById("dcaCustomize").style.display = state.strategy === "DCA" ? "" : "none";
+  document.getElementById("gridCustomize").style.display = state.strategy === "GRID" ? "" : "none";
+  updateFootSummary();
+});
+
+document.getElementById("assetRow").addEventListener("click", () => document.getElementById("assetPopover").classList.toggle("open"));
+document.getElementById("assetPopover").addEventListener("click", (e) => {
+  const opt = e.target.closest(".opt");
+  if (!opt) return;
+  document.getElementById("assetRowSym").textContent = opt.dataset.symbol;
+  document.getElementById("assetPopover").classList.remove("open");
+  refreshAssetPrice();
+});
+async function refreshAssetPrice() {
+  const symbol = document.getElementById("assetRowSym").textContent;
+  try {
+    const data = await api(`/api/klines?symbol=${symbol}&aggregation=1m&bars=5`);
+    const last = (data.candles || []).slice(-1)[0];
+    document.getElementById("assetRowPrice").textContent = last ? fmt(last.close, 2) : "—";
+    if (last && state.strategy === "GRID" && !document.getElementById("f_glow").value) {
+      document.getElementById("f_glow").value = (last.close * 0.95).toFixed(2);
+      document.getElementById("f_ghigh").value = (last.close * 1.05).toFixed(2);
+      recalcGrid();
+    }
+  } catch { document.getElementById("assetRowPrice").textContent = "—"; }
+}
+
+document.getElementById("sideSwitch").addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  state.side = btn.dataset.side;
+  document.querySelectorAll("#sideSwitch button").forEach((b) => b.classList.toggle("active", b === btn));
+});
+
+document.querySelectorAll(".stepper .stepBtn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const input = btn.parentElement.querySelector(".val");
+    const step = Number(btn.dataset.step) * Math.max(10, Math.round(Number(input.value || 0) * 0.05));
+    input.value = Math.max(0, Number(input.value || 0) + step);
+    if (input.id === "f_base") updateMargin();
+    if (input.id === "f_gtotal") recalcGrid();
+    updateFootSummary();
+  });
+});
+document.getElementById("f_base").addEventListener("input", () => { updateMargin(); updateFootSummary(); });
+document.getElementById("f_leverage").addEventListener("input", () => { updateMargin(); recalcGrid(); });
+["f_glow", "f_ghigh", "f_gcount", "f_gtotal"].forEach((id) => document.getElementById(id).addEventListener("input", () => { recalcGrid(); updateFootSummary(); }));
+function updateMargin() {
+  const amt = Number(document.getElementById("f_base").value) || 0;
+  const lev = Number(document.getElementById("f_leverage").value) || 1;
+  document.getElementById("marginCalc").textContent = `${state.currency === "INR" ? "₹" : ""}${fmt(amt / lev)}`;
+}
+function recalcGrid() {
+  const total = Number(document.getElementById("f_gtotal").value) || 0;
+  const count = Number(document.getElementById("f_gcount").value) || 1;
+  const perGrid = total / count;
+  document.getElementById("f_gamount").value = perGrid.toFixed(2);
+  document.getElementById("perGridCalc").textContent = `${state.currency === "INR" ? "₹" : ""}${fmt(perGrid)} × ${count} grids`;
+}
+function updateFootSummary() {
+  const isGrid = state.strategy === "GRID";
+  const amt = isGrid ? Number(document.getElementById("f_gtotal").value) || 0 : Number(document.getElementById("f_base").value) || 0;
+  document.getElementById("footAmount").textContent = `${state.currency === "INR" ? "₹" : ""}${fmt(amt)}`;
+  const lev = Number(document.getElementById("f_leverage").value) || 1;
+  document.getElementById("footMargin").textContent = `Margin ~${state.currency === "INR" ? "₹" : ""}${fmt(amt / lev)} · ${lev}x`;
+}
+updateMargin(); recalcGrid(); updateFootSummary();
+
+// customize / risk collapse
+document.getElementById("customizeToggle").addEventListener("click", () => {
+  state.customizeOpen = !state.customizeOpen;
+  document.getElementById("customizeChev").textContent = state.customizeOpen ? "▴" : "▾";
+  document.getElementById(state.strategy === "DCA" ? "dcaCustomize" : "gridCustomize").classList.toggle("open", state.customizeOpen);
+});
+document.getElementById("riskHead").addEventListener("click", () => {
+  state.riskOpen = !state.riskOpen;
+  document.getElementById("riskHead").classList.toggle("collapsed", !state.riskOpen);
+  document.getElementById("riskBody").classList.toggle("collapsed", !state.riskOpen);
+});
+function wireToggle(switchId, inputId) {
+  document.getElementById(switchId).addEventListener("click", (e) => {
+    const on = !e.currentTarget.classList.contains("on");
+    e.currentTarget.classList.toggle("on", on);
+    document.getElementById(inputId).classList.toggle("show", on);
+  });
+}
+wireToggle("sw_ttp", "f_ttp"); wireToggle("sw_tsl", "f_tsl"); wireToggle("sw_sl", "f_sl");
+
+document.getElementById("f_live").addEventListener("click", (e) => { state.live = !state.live; e.currentTarget.classList.toggle("on", state.live); });
+document.getElementById("openChartFromDrawer").addEventListener("click", () => {
+  const symbol = document.getElementById("assetRowSym").textContent;
+  document.getElementById("chartSymbolCustom").value = symbol;
+  closeDrawer();
+  document.querySelector('.navitem[data-tab="chart"]').click();
+});
+
+// ---------- AI preset ----------
+function aiConfig() {
+  return {
+    provider: localStorage.getItem("mudrex_ai_provider") || "gemini",
+    apiKey: localStorage.getItem("mudrex_ai_key") || "",
+    model: localStorage.getItem("mudrex_ai_model") || "",
+  };
+}
+function refreshAiKeyStatus() {
+  const cfg = aiConfig();
+  document.getElementById("aiKeyStatus").textContent = cfg.apiKey ? `${cfg.provider} key set` : "Add API key";
+}
+refreshAiKeyStatus();
+const aiKeyModal = document.getElementById("aiKeyModal");
+document.getElementById("aiKeyBtn").addEventListener("click", () => {
+  const cfg = aiConfig();
+  document.getElementById("aiProvider").value = cfg.provider;
+  document.getElementById("aiApiKey").value = cfg.apiKey;
+  document.getElementById("aiModel").value = cfg.model;
+  aiKeyModal.showModal();
+});
+document.getElementById("closeAiKeyBtn").addEventListener("click", () => aiKeyModal.close());
+document.getElementById("saveAiKeyBtn").addEventListener("click", () => {
+  localStorage.setItem("mudrex_ai_provider", document.getElementById("aiProvider").value);
+  localStorage.setItem("mudrex_ai_key", document.getElementById("aiApiKey").value.trim());
+  localStorage.setItem("mudrex_ai_model", document.getElementById("aiModel").value.trim());
+  refreshAiKeyStatus();
+  toast("AI provider saved");
+  aiKeyModal.close();
+});
+document.getElementById("clearAiKeyBtn").addEventListener("click", () => {
+  localStorage.removeItem("mudrex_ai_provider"); localStorage.removeItem("mudrex_ai_key"); localStorage.removeItem("mudrex_ai_model");
+  refreshAiKeyStatus();
+  toast("AI key cleared");
+  aiKeyModal.close();
+});
+
+// Static fallback presets (used instantly with no key, and as a base the AI result overrides).
+function applyHeuristicPreset(risk) {
+  const mult = { conservative: 0.6, optimal: 1, aggressive: 1.7 }[risk];
+  if (state.strategy === "DCA") {
+    document.getElementById("f_safety").value = Math.round(1500 * mult);
+    document.getElementById("f_maxso").value = Math.round(4 * (risk === "conservative" ? 0.75 : risk === "aggressive" ? 1.5 : 1));
+    document.getElementById("f_dev").value = (1.5 * (risk === "conservative" ? 0.7 : risk === "aggressive" ? 1.6 : 1)).toFixed(2);
+    document.getElementById("f_tp").value = (1.2 * (risk === "conservative" ? 0.8 : risk === "aggressive" ? 1.5 : 1)).toFixed(2);
+  } else {
+    const amt = Number(document.getElementById("f_gtotal").value) || 5000;
+    document.getElementById("f_gtotal").value = Math.round(amt);
+    document.getElementById("f_gcount").value = risk === "conservative" ? 6 : risk === "aggressive" ? 16 : 10;
+    recalcGrid();
+  }
+  updateFootSummary(); updateMargin();
+}
+document.getElementById("presetSwitch").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const risk = btn.dataset.risk;
+  state.risk = risk;
+  document.querySelectorAll("#presetSwitch button").forEach((b) => b.classList.toggle("active", b === btn));
+  const cfg = aiConfig();
+  const rationale = document.getElementById("aiRationale");
+  if (!cfg.apiKey) { applyHeuristicPreset(risk); rationale.classList.remove("show"); return; }
+  btn.classList.add("loading");
+  try {
+    const symbol = document.getElementById("assetRowSym").textContent;
+    const r = await api("/api/ai/preset", {
+      method: "POST",
+      body: { provider: cfg.provider, apiKey: cfg.apiKey, model: cfg.model || undefined, strategy: state.strategy, symbol, side: state.side, risk },
+    });
+    const p = r.preset || {};
+    if (state.strategy === "DCA") {
+      if (p.baseOrderAmount) document.getElementById("f_base").value = Math.round(p.baseOrderAmount);
+      if (p.safetyOrderAmount) document.getElementById("f_safety").value = Math.round(p.safetyOrderAmount);
+      if (p.maxSafetyOrders) document.getElementById("f_maxso").value = Math.round(p.maxSafetyOrders);
+      if (p.priceDeviationPct) document.getElementById("f_dev").value = Number(p.priceDeviationPct).toFixed(2);
+      if (p.takeProfitPct) document.getElementById("f_tp").value = Number(p.takeProfitPct).toFixed(2);
+    } else {
+      if (p.lowerPrice) document.getElementById("f_glow").value = Number(p.lowerPrice).toFixed(2);
+      if (p.upperPrice) document.getElementById("f_ghigh").value = Number(p.upperPrice).toFixed(2);
+      if (p.gridCount) document.getElementById("f_gcount").value = Math.round(p.gridCount);
+      recalcGrid();
+    }
+    if (p.stopLossPct) { document.getElementById("f_sl").value = Number(p.stopLossPct).toFixed(2); document.getElementById("sw_sl").classList.add("on"); document.getElementById("f_sl").classList.add("show"); }
+    if (p.rationale) { rationale.textContent = `✨ ${p.rationale}`; rationale.classList.add("show"); }
+    updateFootSummary(); updateMargin();
+    toast(`AI preset applied (${cfg.provider})`);
+  } catch (err) {
+    toast(err.message, "error");
+    applyHeuristicPreset(risk);
+  }
+  btn.classList.remove("loading");
+});
+
+document.getElementById("createBotBtn").addEventListener("click", async () => {
+  const isGrid = state.strategy === "GRID";
+  const payload = {
+    name: document.getElementById("f_name").value,
+    strategy: state.strategy,
+    mode: state.live ? "LIVE" : "PAPER",
+    symbol: document.getElementById("assetRowSym").textContent,
+    side: state.side,
+    tradeCurrency: state.currency,
+    leverage: Number(document.getElementById("f_leverage").value),
+    options: {
+      stopLossPct: document.getElementById("sw_sl").classList.contains("on") ? document.getElementById("f_sl").value : null,
+      totalTakeProfitPct: document.getElementById("sw_ttp").classList.contains("on") ? document.getElementById("f_ttp").value : null,
+      totalStopLossPct: document.getElementById("sw_tsl").classList.contains("on") ? document.getElementById("f_tsl").value : null,
+      cooldownSec: 0,
+    },
+  };
+  if (isGrid) {
+    payload.grid = {
+      lowerPrice: Number(document.getElementById("f_glow").value),
+      upperPrice: Number(document.getElementById("f_ghigh").value),
+      gridCount: Number(document.getElementById("f_gcount").value),
+      amountPerGrid: Number(document.getElementById("f_gamount").value),
+    };
+  } else {
+    payload.dca = {
+      baseOrderAmount: Number(document.getElementById("f_base").value),
+      safetyOrderAmount: Number(document.getElementById("f_safety").value),
+      maxSafetyOrders: Number(document.getElementById("f_maxso").value),
+      priceDeviationPct: Number(document.getElementById("f_dev").value),
+      stepScale: 1, volumeScale: 1,
+      takeProfitPct: Number(document.getElementById("f_tp").value),
+    };
+  }
+  try {
+    await api("/api/bots", { method: "POST", body: payload });
+    toast("Bot created");
+    closeDrawer();
+    loadBots({ force: true });
+  } catch (e) { toast(e.message, "error"); }
+});
+
+// ---------- refresh orchestration ----------
+async function refreshAll() {
+  await loadStatus();
+  await Promise.all([loadWallet(), loadPositions(), loadOrders(), loadHistory(), loadMarket(), loadBots({ force: true })]);
+}
+refreshAll();
+setInterval(loadStatus, 30_000);
+setInterval(() => { loadWallet(); loadPositions(); loadOrders(); }, 10_000);
+setInterval(() => loadBots(), 5_000);
+setInterval(() => { if (state.activeTab === "chart") loadChart(); }, 15_000);
+</script>
+</body>
+</html>

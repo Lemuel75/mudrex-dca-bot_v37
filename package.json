@@ -1,0 +1,14 @@
+{
+  "name": "mudrex-trading-console",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Mudrex Futures dashboard with DCA/Grid bots. Plain Node.js, zero dependencies.",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "worker": "node worker.js"
+  },
+  "dependencies": {}
+}
